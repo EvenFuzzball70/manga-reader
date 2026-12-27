@@ -106,6 +106,13 @@ Khi đổi tài khoản đăng nhập, tiến độ đã đồng bộ vẫn thu�
 
 Xem thêm: [Kiểm tra trước khi public](docs/open-source-readiness.vi.md) và [thử nghiệm catalog](experiments/catalog/README.vi.md).
 
+## Người đóng góp
+
+Cảm ơn các bạn đã đóng góp cải tiến cho dự án:
+
+- [@SaltGardenia](https://github.com/SaltGardenia) — kiểm thử điều hướng chương và hành vi ngôn ngữ của ChapterNav ([#73](https://github.com/altsun/manga-reader/pull/73)).
+- [@EvenFuzzball70](https://github.com/EvenFuzzball70) — kiểm thử tùy chọn ngôn ngữ và callback của LanguageSelect ([#75](https://github.com/altsun/manga-reader/pull/75)).
+
 ## Giấy phép và nội dung
 
 [Mã nguồn theo giấy phép MIT](LICENSE). Hai ảnh trong thư mục `examples/demo/` là hình minh họa tự tạo và cũng theo MIT.

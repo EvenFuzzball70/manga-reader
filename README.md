@@ -124,6 +124,13 @@ if you switch accounts.
 
 See also [publication readiness](docs/open-source-readiness.md) and the [catalog experiment](experiments/catalog/README.md).
 
+## Contributors
+
+Thanks to the external contributors who have made improvements to this project:
+
+- [@SaltGardenia](https://github.com/SaltGardenia) — ChapterNav navigation and language contract tests ([#73](https://github.com/altsun/manga-reader/pull/73)).
+- [@EvenFuzzball70](https://github.com/EvenFuzzball70) — localized LanguageSelect options and callback tests ([#75](https://github.com/altsun/manga-reader/pull/75)).
+
 ## License and content
 
 The [source code is MIT-licensed](LICENSE), as are the two original illustrations in `examples/demo/`.
