@@ -108,6 +108,8 @@ Xem thêm: [Kiểm tra trước khi public](docs/open-source-readiness.vi.md) v�
 
 ## Người đóng góp
 
+[![Ảnh đại diện người đóng góp](https://contrib.rocks/image?repo=altsun/manga-reader)](https://github.com/altsun/manga-reader/graphs/contributors)
+
 Cảm ơn các bạn đã đóng góp cải tiến cho dự án:
 
 - [@SaltGardenia](https://github.com/SaltGardenia) — kiểm thử điều hướng chương và hành vi ngôn ngữ của ChapterNav ([#73](https://github.com/altsun/manga-reader/pull/73)).
