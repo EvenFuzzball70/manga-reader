@@ -126,6 +126,8 @@ See also [publication readiness](docs/open-source-readiness.md) and the [catalog
 
 ## Contributors
 
+[![Repository contributors](https://contrib.rocks/image?repo=altsun/manga-reader)](https://github.com/altsun/manga-reader/graphs/contributors)
+
 Thanks to the external contributors who have made improvements to this project:
 
 - [@SaltGardenia](https://github.com/SaltGardenia) — ChapterNav navigation and language contract tests ([#73](https://github.com/altsun/manga-reader/pull/73)).
