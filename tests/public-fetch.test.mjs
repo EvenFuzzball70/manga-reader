@@ -7,8 +7,8 @@ import { loadTs } from "./load-ts.mjs";
 
 function fixture(addresses = ["93.184.216.34"], responses = []) {
   const calls = [];
-  const request = (url, options, done) => {
-    calls.push({ url, options });
+  const request = (options, done) => {
+    calls.push({ options });
     const req = new EventEmitter();
     req.end = (body) => {
       calls.at(-1).body = body;
@@ -64,15 +64,40 @@ test("blocks private literal and DNS destinations before connecting", async () =
   assert.equal(f.calls.length, 0);
 });
 
-test("pins DNS while preserving hostname, headers and image streaming", async () => {
+test("connects to the checked IP while preserving hostname, headers and image streaming", async () => {
   const f = fixture();
   const res = await f.publicFetch(new URL("https://cdn.example/image"), { Referer: "https://mangadex.org/" }, AbortSignal.timeout(1000));
   assert.equal(await res.text(), "image");
-  assert.equal(f.calls[0].url.hostname, "cdn.example");
+  assert.equal(f.calls[0].options.hostname, "93.184.216.34");
+  assert.equal(f.calls[0].options.path, "/image");
+  assert.equal(f.calls[0].options.method, "GET");
+  assert.equal(f.calls[0].options.servername, "cdn.example");
+  assert.equal(f.calls[0].options.headers.Host, "cdn.example");
   assert.equal(f.calls[0].options.headers.Referer, "https://mangadex.org/");
-  f.calls[0].options.lookup("cdn.example", {}, (err, ip, family) => {
-    assert.equal(err, null); assert.equal(ip, "93.184.216.34"); assert.equal(family, 4);
-  });
+});
+
+test("keeps caller Host headers and strips IPv6 brackets from the connection hostname", async () => {
+  const f = fixture();
+  await f.publicFetch(new URL("https://[2606:4700:4700::1111]/image"), { host: "cdn.example" }, AbortSignal.timeout(1000));
+  assert.equal(f.calls[0].options.hostname, "2606:4700:4700::1111");
+  assert.equal(f.calls[0].options.headers.host, "cdn.example");
+  assert.equal(f.calls[0].options.headers.Host, undefined);
+  assert.equal(f.calls[0].options.servername, undefined);
+});
+
+test("POST bodies and same-origin redirects keep using the validated connection", async () => {
+  const f = fixture(undefined, [{ status: 307, headers: { location: "/next" } }, { status: 200 }]);
+  await f.publicFetch(new URL("http://source.example/api?x=1"), { Cookie: "session=abc" }, AbortSignal.timeout(1000), new URLSearchParams({ _token: "a&b" }));
+  assert.equal(f.calls[0].options.hostname, "93.184.216.34");
+  assert.equal(f.calls[0].options.method, "POST");
+  assert.equal(f.calls[0].options.path, "/api?x=1");
+  assert.equal(f.calls[0].options.headers.Host, "source.example");
+  assert.equal(f.calls[0].options.servername, undefined);
+  assert.equal(f.calls[1].options.hostname, "93.184.216.34");
+  assert.equal(f.calls[1].options.method, "POST");
+  assert.equal(f.calls[1].options.path, "/next");
+  assert.equal(f.calls[1].options.headers.Host, "source.example");
+  assert.equal(f.calls[1].body, "_token=a%26b");
 });
 
 test("redirects cannot reach private hosts and redirect loops stop", async () => {

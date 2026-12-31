@@ -7,6 +7,19 @@ const FOLDER_MIME = "application/vnd.google-apps.folder";
 
 let cachedToken: { value: string; expiresAt: number } | null = null;
 
+/** Drive ID chỉ gồm chữ, số, `_`, `-`; từ chối và mã hoá để id không thể đổi path/query của URL. */
+function driveId(id: string): string {
+  if (!/^[\w-]+$/.test(id)) throw new DriveError(400, "Drive ID không hợp lệ");
+  return encodeURIComponent(id);
+}
+
+/** Ghép query string với mọi key/value đều được percent-encode. */
+function driveQuery(params: Record<string, string>): string {
+  return Object.entries(params)
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+    .join("&");
+}
+
 /** Access token lấy từ refresh token của tài khoản chứa Drive, cache tới gần lúc hết hạn. */
 export async function getAccessToken(): Promise<string> {
   if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) {
@@ -63,8 +76,9 @@ function escapeQuery(value: string) {
 }
 
 export async function findFileId(name: string, parentId: string): Promise<string | null> {
-  const q = `name = '${escapeQuery(name)}' and '${parentId}' in parents and trashed = false`;
-  const res = await driveFetch(`${DRIVE}/files?${new URLSearchParams({ q, fields: "files(id)", pageSize: "1" })}`);
+  const parent = driveId(parentId);
+  const q = `name = '${escapeQuery(name)}' and '${parent}' in parents and trashed = false`;
+  const res = await driveFetch(`${DRIVE}/files?${driveQuery({ q, fields: "files(id)", pageSize: "1" })}`);
   const data = (await res.json()) as { files: { id: string }[] };
   return data.files[0]?.id ?? null;
 }
@@ -73,14 +87,14 @@ export async function createFolder(name: string, parentId: string): Promise<stri
   const res = await driveFetch(`${DRIVE}/files?fields=id`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [parentId] }),
+    body: JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [driveId(parentId)] }),
   });
   return ((await res.json()) as { id: string }).id;
 }
 
 /** Đưa vào thùng rác (khôi phục được trong 30 ngày) thay vì xoá vĩnh viễn. */
 export async function trashFile(id: string): Promise<void> {
-  await driveFetch(`${DRIVE}/files/${id}`, {
+  await driveFetch(`${DRIVE}/files/${driveId(id)}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ trashed: true }),
@@ -88,7 +102,7 @@ export async function trashFile(id: string): Promise<void> {
 }
 
 export async function getFileMeta(id: string): Promise<{ mimeType: string; parents?: string[]; trashed: boolean }> {
-  const res = await driveFetch(`${DRIVE}/files/${id}?fields=mimeType,parents,trashed`);
+  const res = await driveFetch(`${DRIVE}/files/${driveId(id)}?fields=mimeType,parents,trashed`);
   return res.json();
 }
 
@@ -104,12 +118,12 @@ export async function isDriveFolderIn(id: string, parentId: string): Promise<boo
 }
 
 export async function downloadText(id: string): Promise<string> {
-  const res = await driveFetch(`${DRIVE}/files/${id}?alt=media`);
+  const res = await driveFetch(`${DRIVE}/files/${driveId(id)}?alt=media`);
   return res.text();
 }
 
 export async function downloadStream(id: string): Promise<Response> {
-  return driveFetch(`${DRIVE}/files/${id}?alt=media`);
+  return driveFetch(`${DRIVE}/files/${driveId(id)}?alt=media`);
 }
 
 /** Tạo mới (nếu chưa có id) hoặc ghi đè nội dung một file JSON nhỏ. */
@@ -119,7 +133,7 @@ export async function saveJson(
 ): Promise<string> {
   const content = JSON.stringify(data, null, 2);
   if (opts.id) {
-    await driveFetch(`${UPLOAD}/files/${opts.id}?uploadType=media`, {
+    await driveFetch(`${UPLOAD}/files/${driveId(opts.id)}?uploadType=media`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: content,
@@ -129,7 +143,7 @@ export async function saveJson(
   const boundary = `b${crypto.randomUUID()}`;
   const body =
     `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
-    JSON.stringify({ name: opts.name, parents: [opts.parentId], mimeType: "application/json" }) +
+    JSON.stringify({ name: opts.name, parents: [driveId(opts.parentId)], mimeType: "application/json" }) +
     `\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${content}\r\n--${boundary}--`;
   const res = await driveFetch(`${UPLOAD}/files?uploadType=multipart&fields=id`, {
     method: "POST",
@@ -156,7 +170,7 @@ export async function createUploadSession(opts: {
       "X-Upload-Content-Type": opts.mimeType,
       Origin: opts.origin,
     },
-    body: JSON.stringify({ name: opts.name, parents: [opts.parentId] }),
+    body: JSON.stringify({ name: opts.name, parents: [driveId(opts.parentId)] }),
   });
   const location = res.headers.get("location");
   if (!location) throw new Error("Drive không trả về upload URL");

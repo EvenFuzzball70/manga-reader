@@ -25,7 +25,13 @@ export function isPublicAddress(address: string): boolean {
     family === 6 && globalV6.check(address, "ipv6") && !blocked.check(address, "ipv6");
 }
 
-/** Check every redirect and pin the connection to the checked DNS result. */
+/** Giữ header Host gốc khi kết nối thẳng tới IP đã kiểm tra. */
+function withHostHeader(headers: Record<string, string>, host: string): Record<string, string> {
+  const hasHost = Object.keys(headers).some((name) => name.toLowerCase() === "host");
+  return hasHost ? headers : { ...headers, Host: host };
+}
+
+/** Check every redirect, resolve once and connect to the verified IP instead of re-resolving. */
 export async function publicFetch(url: URL, headers: Record<string, string>, signal: AbortSignal, body?: URLSearchParams): Promise<Response> {
   for (let redirects = 0; redirects <= 5; redirects++) {
     if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
@@ -38,12 +44,21 @@ export async function publicFetch(url: URL, headers: Record<string, string>, sig
       throw new CrawlError("Không được truy cập địa chỉ mạng nội bộ");
     }
     const selected = addresses[0];
+    const isHttps = url.protocol === "https:";
+    // Connect to the checked IP so a second DNS lookup cannot be rebound to a private address.
+    const options: import("node:https").RequestOptions = {
+      hostname: selected.address,
+      port: url.port || undefined,
+      path: `${url.pathname}${url.search}`,
+      method: body ? "POST" : "GET",
+      headers: withHostHeader(headers, url.host),
+      signal,
+      agent: false,
+    };
+    // Keep SNI and certificate hostname verification tied to the original hostname.
+    if (isHttps && !isIP(hostname)) options.servername = hostname;
     const response = await new Promise<import("node:http").IncomingMessage>((resolve, reject) => {
-      const request = (url.protocol === "https:" ? httpsRequest : httpRequest)(url, {
-        headers, signal, agent: false, method: body ? "POST" : "GET",
-        lookup: (_hostname, _options, callback) => callback(null, selected.address, selected.family),
-        family: selected.family,
-      }, resolve);
+      const request = isHttps ? httpsRequest(options, resolve) : httpRequest(options, resolve);
       request.on("error", reject);
       request.end(body?.toString());
     });
