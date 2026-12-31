@@ -25,7 +25,7 @@ export function isPublicAddress(address: string): boolean {
     family === 6 && globalV6.check(address, "ipv6") && !blocked.check(address, "ipv6");
 }
 
-/** Giữ header Host gốc khi kết nối thẳng tới IP đã kiểm tra. */
+/** Preserve the original Host header when connecting directly to a checked IP. */
 function withHostHeader(headers: Record<string, string>, host: string): Record<string, string> {
   const hasHost = Object.keys(headers).some((name) => name.toLowerCase() === "host");
   return hasHost ? headers : { ...headers, Host: host };

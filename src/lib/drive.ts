@@ -7,13 +7,13 @@ const FOLDER_MIME = "application/vnd.google-apps.folder";
 
 let cachedToken: { value: string; expiresAt: number } | null = null;
 
-/** Drive ID chỉ gồm chữ, số, `_`, `-`; từ chối và mã hoá để id không thể đổi path/query của URL. */
+/** Drive IDs only contain letters, digits, `_` and `-`; reject and encode them so an ID cannot change the URL path or query. */
 function driveId(id: string): string {
   if (!/^[\w-]+$/.test(id)) throw new DriveError(400, "Drive ID không hợp lệ");
   return encodeURIComponent(id);
 }
 
-/** Ghép query string với mọi key/value đều được percent-encode. */
+/** Build a query string with every key and value percent-encoded. */
 function driveQuery(params: Record<string, string>): string {
   return Object.entries(params)
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
